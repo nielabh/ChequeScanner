@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cheque Scannr AI</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- Marked for Markdown rendering (optional but good for AI text) -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- Header -->
+        <header>
+            <h1>Cheque<span>Scannr</span></h1>
+            <button id="settings-btn" aria-label="Settings">⚙️</button>
+        </header>
+
+        <!-- API Key Modal -->
+        <div id="api-modal" class="modal hidden">
+            <div class="modal-content">
+                <h2>Setup AI</h2>
+                <p>Please enter your Google Gemini API Key to start.</p>
+                <input type="password" id="api-key-input" placeholder="Paste API Key here...">
+
+                <!-- Advanced Settings Toggle -->
+                <div style="margin-bottom: 1rem; text-align: left;">
+                    <label style="font-size: 0.8rem; color: #666; font-weight: 600;">Model Name (Advanced)</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="model-name-input" list="model-suggestions" placeholder="gemini-1.5-flash"
+                            value="gemini-1.5-flash" style="margin-bottom: 0;">
+                        <button id="fetch-models-btn" class="secondary-btn"
+                            style="padding: 0 1rem; white-space: nowrap;">Fetch Models</button>
+                    </div>
+                    <datalist id="model-suggestions">
+                        <option value="gemini-1.5-flash"></option>
+                        <option value="gemini-1.5-pro"></option>
+                        <option value="gemini-pro-vision"></option>
+                    </datalist>
+                    <p style="font-size: 0.7rem; color: #888; margin-top: 0.5rem; margin-bottom: 1rem;">Click "Fetch" to
+                        see models available for your key.</p>
+                </div>
+
+                <div class="modal-actions">
+                    <button id="save-api-key" class="primary-btn">Save & Continue</button>
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-link">Get a free
+                        key</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <main>
+
+            <!-- Upload Section -->
+            <section id="upload-section">
+                <div class="upload-card">
+
+                    <!-- Camera Option (Live) -->
+                    <div id="start-camera-btn" class="upload-area" style="margin-bottom: 2rem; cursor: pointer;">
+                        <div class="icon">📸</div>
+                        <h3>Take Photo</h3>
+                        <p>Open Camera</p>
+                    </div>
+
+                    <!-- Hidden Inputs for Fallback -->
+                    <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+                    <input type="file" id="gallery-input" accept="image/*" hidden>
+
+                    <!-- Gallery Option -->
+                    <label for="gallery-input" class="upload-area secondary-upload"
+                        style="opacity: 0.7; transform: scale(0.9);">
+                        <div class="icon" style="font-size: 2rem;">🖼️</div>
+                        <h3>Upload File</h3>
+                        <p>From Gallery</p>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Live Camera Overlay -->
+            <section id="camera-section" class="hidden">
+                <video id="camera-feed" autoplay playsinline></video>
+                <div class="camera-controls">
+                    <button id="close-camera" class="icon-btn"
+                        style="background:rgba(0,0,0,0.5); color:white;">❌</button>
+                    <button id="capture-btn" class="shutter-btn"></button>
+                    <div style="width: 40px;"></div> <!-- Spacer -->
+                </div>
+                <canvas id="camera-canvas" hidden></canvas>
+            </section>
+
+            <!-- Loading State -->
+            <section id="loading-section" class="hidden">
+                <div class="loader"></div>
+                <p id="loading-text">Analyzing image...</p>
+            </section>
+
+            <!-- Editor Section -->
+            <section id="editor-section" class="hidden">
+                <div class="preview-container">
+                    <img id="image-preview" src="" alt="Cheque Preview">
+                </div>
+
+                <form id="data-form">
+                    <div class="form-group">
+                        <label>Bank Name</label>
+                        <input type="text" id="field-bank-name" placeholder="e.g. HDFC Bank">
+                    </div>
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="text" id="field-date" placeholder="DD/MM/YYYY">
+                    </div>
+                    <div class="form-group">
+                        <label>Cheque Number</label>
+                        <input type="text" id="field-cheque-num" placeholder="XXXXXX">
+                    </div>
+                    <div class="form-group">
+                        <label>Amount</label>
+                        <input type="number" id="field-amount" placeholder="e.g. 1000">
+                    </div>
+                    <div class="form-group">
+                        <label>Issuer Name</label>
+                        <input type="text" id="field-issuer" placeholder="Name below amount box">
+                    </div>
+                    <div class="form-group">
+                        <label>Invoice Number</label>
+                        <input type="text" id="field-invoice-num" placeholder="Manual Entry">
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" id="discard-btn" class="secondary-btn">Discard</button>
+                        <button type="submit" class="primary-btn">Save Cheque</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- List Section -->
+            <section id="list-section" class="hidden">
+                <div class="section-header">
+                    <h2>Scanned Items (<span id="count-badge">0</span>)</h2>
+                    <button id="download-excel-btn" class="icon-btn" disabled>📥 Excel</button>
+                </div>
+                <div id="scanned-list" class="list-container">
+                    <!-- Items will appear here -->
+                    <div class="empty-state">No cheques scanned yet.</div>
+                </div>
+                <button id="scan-new-btn" class="floating-fab">+</button>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden">Item Saved!</div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

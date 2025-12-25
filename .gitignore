@@ -1,0 +1,11 @@
+# System files
+.DS_Store
+Thumbs.db
+run_mobile_server.bat
+
+# Logs
+*.log
+
+# Dependency directories
+node_modules/
+dist/
